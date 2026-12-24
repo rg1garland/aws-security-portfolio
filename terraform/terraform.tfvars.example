@@ -1,0 +1,10 @@
+# Copy to terraform.tfvars (git-ignored) and edit.
+region       = "us-east-1"
+cluster_name = "security-portfolio"
+vpc_cidr     = "10.0.0.0/16"
+
+# Replace with your own public IP as a /32. 192.0.2.10 is a documentation
+# address (RFC 5737) and will not give you access.
+public_access_cidrs = ["192.0.2.10/32"]
+
+single_nat_gateway = true

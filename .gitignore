@@ -1,0 +1,17 @@
+# Terraform
+.terraform/
+*.tfstate*
+*.tfvars
+*.tfplan
+tfplan
+backend.hcl
+
+# Secrets
+.env
+.env.*
+*.pem
+
+# Python
+__pycache__/
+venv/
+.venv/

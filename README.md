@@ -16,6 +16,19 @@ Build, harden and document a small cloud workload on AWS and Kubernetes, and map
 | Step 2 | Terraform and Kubernetes manifests | Coded, not deployed |
 | Later | Live EKS demo with evidence, TLS, hash-locked dependencies | Planned |
 
+## Case Study: EKS Demo-and-Destroy & Evidence Archiving (`us-east-2`)
+
+This portfolio project provisions an AWS EKS security baseline in `us-east-2` using Terraform under a demo-and-destroy lifecycle, then archives point-in-time configuration and runtime exports in a SHA-256-verified evidence bundle (`evidence/2026-12-24`, committed in `4ada1541f6b614bc7300f5dfe65d283891a9c813`).
+
+### Key Engineering & Security Decisions
+- **Instance Sizing Pivot (`t3.small`):** Pinned the managed `AL2023_x86_64_STANDARD` EKS node group in private subnets to `t3.small` after encountering Free Tier / launch constraints on `t3.medium` (`AsgInstanceLaunchFailures`), preserving reproducible deployment behavior without leaving idle compute running.
+- **Least-Privilege IAM & Teardown Blind Spots:** Iterative destruction runs exposed missing IAM actions on `RyanG-Deployer`—including `ec2:DisassociateAddress` and `ec2:DescribeNetworkInterfaces`—highlighting a common IaC lesson: destroy failures can stem from read/enumeration gaps as much as mutate permissions. A final `us-east-2` console pass closes that `403` blind spot across VPC, subnets, NAT Gateway, EIP, ENIs, EKS, ECR, and KMS scheduled deletion (`1ab0b858-5a1f-457d-8547-daf09bfe87b1`).
+- **Tamper-Evident Evidence Bundle:** Packaged 10 snapshot files across `AC_SC`, `AU`, and `SI_CM` alongside `manifest-sha256.csv`, verifying hash coverage and scanning exports before committing. Two Kubernetes text exports (`AC_SC/auth-can-i.txt` and `AC_SC/networkpolicies.txt`) recorded `0` bytes at capture time and are documented as collection limitations rather than policy assertions.
+
+### Scope Boundary
+This repository represents **architectural and IaC control mapping** aligned to NIST SP 800-171 and CMMC Level 2 concepts for demonstration purposes. It is **not** a C3PAO assessment, official SPRS score, authorization to operate, or formal compliance attestation.
+
+
 ## Architecture
 
 Nothing in the AWS part has been deployed yet. There is no public endpoint: the service is reached with `kubectl port-forward`.
@@ -194,3 +207,4 @@ bash scripts/demo-destroy.sh
 The script runs `terraform destroy`, which asks for confirmation, and then checks for leftover instances, NAT gateways, addresses, volumes, load balancers, VPCs and log groups. It exits with an error if anything remains. To run the teardown by hand: `terraform -chdir=terraform destroy`.
 
 The state bucket is kept for the next demo. To remove it too, empty every object version in the S3 console, then run `terraform destroy` in `terraform/bootstrap`.
+

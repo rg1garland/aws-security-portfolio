@@ -82,6 +82,10 @@ flowchart LR
 
 This is a personal demonstration project, not a CMMC assessment or certification. The mappings show how each technique supports a control; they do not claim that the control is fully satisfied.
 
+## Tracking the gaps (POA&M)
+
+Empty, failed or missing evidence opens an entry in a [plan of action and milestones](poam/poam.csv). A [short Python script](scripts/poam.py) adds the entries; a person closes them with a link to proof. Two entries are open (the empty exports) and one is closed (the teardown check that lacked permissions). See [how it works](poam/README.md).
+
 ## Security decisions
 
 - **Private worker nodes.** The public API endpoint only accepts the addresses you list.

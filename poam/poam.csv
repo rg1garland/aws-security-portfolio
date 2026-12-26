@@ -1,0 +1,4 @@
+ID,Weakness,Control,Source file,Date found,Planned fix,Owner,Target date,Status,Closure evidence
+POAM-001,auth-can-i.txt: empty,AC-6 / 3.1.5,evidence/2026-12-24/AC_SC/auth-can-i.txt,2026-12-25,Export Kubernetes permissions again and save any error output.,Ryan Garland,2027-01-31,Open,
+POAM-002,networkpolicies.txt: empty,SC-7 / 3.13.1,evidence/2026-12-24/AC_SC/networkpolicies.txt,2026-12-25,"Deploy the app, export the default-deny policy and test that outbound traffic is blocked.",Ryan Garland,2027-01-31,Open,
+POAM-003,leftover-check.txt: contains 3 failed check(s),CM-8 / 3.4.1,evidence/2026-12-25-teardown/leftover-check.txt,2026-12-25,Give the deployer the missing read permissions and run the check again.,Ryan Garland,N/A,Closed 2026-12-25,evidence/2026-12-25-teardown/leftover-check-after-iam-fix.txt

@@ -1,5 +1,5 @@
 # AWS + Kubernetes Security Portfolio
-# Created By Ryan Garland
+Created by Ryan Garland
 
 
 **U.S. Citizen | Willing to undergo a clearance investigation**
@@ -19,15 +19,15 @@ Build, harden and document a small cloud workload on AWS and Kubernetes, and map
 
 ## Case Study: EKS Demo-and-Destroy & Evidence Archiving (`us-east-2`)
 
-This portfolio project provisions an AWS EKS security baseline in `us-east-2` using Terraform under a demo-and-destroy lifecycle, then archives point-in-time configuration and runtime exports in a SHA-256-verified evidence bundle (`evidence/2026-12-24`, committed in `4ada1541f6b614bc7300f5dfe65d283891a9c813`). The AWS account ID was later redacted from four of the files; the [redaction record](evidence/2026-12-24/REDACTIONS.md) lists the hashes before and after.
+This portfolio project provisions an AWS EKS security baseline in `us-east-2` using Terraform under a demo-and-destroy lifecycle, then archives point-in-time configuration and runtime exports in an evidence bundle with a SHA-256 manifest (`evidence/2026-12-24`, committed in `4ada1541f6b614bc7300f5dfe65d283891a9c813`). The AWS account ID was later redacted from four of the files; the [redaction record](evidence/2026-12-24/REDACTIONS.md) lists the hashes before and after.
 
 ### Key Engineering & Security Decisions
-- **Instance Sizing Pivot (`t3.small`):** Pinned the managed `AL2023_x86_64_STANDARD` EKS node group in private subnets to `t3.small` after encountering Free Tier / launch constraints on `t3.medium` (`AsgInstanceLaunchFailures`), preserving reproducible deployment behavior without leaving idle compute running.
+- **Instance Sizing Pivot (`t3.small`):** Moved the managed `AL2023_x86_64_STANDARD` EKS node group in private subnets from `t3.medium` to `t3.small` after launches failed on Free Tier limits (`AsgInstanceLaunchFailures`). The [node group export](evidence/2026-12-24/SI_CM/eks-nodegroup.json) shows the working `t3.small` group. The failure itself is from my notes; I did not save the error output.
 - **IAM Teardown Blind Spots (still open):** Destroy runs exposed missing IAM actions on `RyanG-Deployer`, including `ec2:DisassociateAddress` and `ec2:DescribeNetworkInterfaces`. The lesson: a teardown can fail, or can't be verified, because of missing read permissions as well as missing delete permissions. A [read-only check after the teardown](evidence/2026-12-25-teardown/leftover-check.txt) found:
   - **Confirmed gone:** the EKS cluster, VPC, NAT gateway, Elastic IP, network interfaces, log groups and ECR repository. The [four project IAM roles](evidence/2026-12-25-teardown/named-lookups.txt) are also gone, and the KMS key is scheduled for deletion.
   - **Inferred gone:** EC2 instances and load balancers. The deployer cannot list them, but both need network interfaces and none remain.
   - **Not confirmed by this evidence:** EBS volumes, which the deployer cannot list.
-- **Tamper-Evident Evidence Bundle:** Packaged 10 snapshot files across `AC_SC`, `AU`, and `SI_CM` alongside `manifest-sha256.csv`, verifying hash coverage and scanning exports before committing. Two Kubernetes text exports (`AC_SC/auth-can-i.txt` and `AC_SC/networkpolicies.txt`) recorded `0` bytes at capture time and are documented as collection limitations rather than policy assertions.
+- **Evidence Bundle with a SHA-256 Manifest:** 10 exports with a [manifest](evidence/2026-12-24/manifest-sha256.csv) and an [index](evidence/2026-12-24/INDEX.md) that links each file to a control and states what it does not show. The manifest is unsigned, so it detects accidental changes but does not prove who made the files. Two exports (`AC_SC/auth-can-i.txt` and `AC_SC/networkpolicies.txt`) are empty and are treated as collection failures, not as evidence.
 
 ### Scope Boundary
 This repository represents **architectural and IaC control mapping** aligned to NIST SP 800-171 and CMMC Level 2 concepts for demonstration purposes. It is **not** a C3PAO assessment, official SPRS score, authorization to operate, or formal compliance attestation.
@@ -191,18 +191,18 @@ Control plane and flow logs are in CloudWatch under `/aws/eks/` and `/aws/vpc/`.
 
 ## Cost control: demo and destroy
 
-Approximate us-east-1 list prices for the default configuration (check current AWS pricing before deploying):
+Approximate us-east-1 list prices for two `t3.small` nodes (check current AWS pricing before deploying):
 
 | Resource | Hourly |
 |---|---|
 | EKS control plane (standard support) | $0.100 |
-| 2 x t3.medium worker nodes | $0.083 |
+| 2 x t3.small worker nodes | $0.042 |
 | NAT gateway (plus data processing) | $0.045 |
 | Public IPv4 address for NAT | $0.005 |
 | 2 x 20 GB gp3 volumes | $0.004 |
-| **Total** | **about $0.24** |
+| **Total** | **about $0.20** |
 
-That is about $1 for a four-hour demo and about $173 a month if left running. Logs, ECR storage, state storage and the KMS key (about $1 a month) are extra. No load balancer is created. Setting `single_nat_gateway = false` adds a second NAT gateway and address.
+That is about $0.80 for a four-hour demo and about $143 a month if left running. Logs, ECR storage, state storage and the KMS key (about $1 a month) are extra. No load balancer is created. Setting `single_nat_gateway = false` adds a second NAT gateway and address.
 
 ### Tear down
 

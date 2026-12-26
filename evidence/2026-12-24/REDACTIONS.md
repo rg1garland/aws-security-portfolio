@@ -2,9 +2,9 @@
 
 On 2026-12-25 the AWS account ID was replaced with `<ACCOUNT_ID>` in the four files below.
 Nothing else in them was changed. `manifest-sha256.csv` holds the hashes of the redacted files.
-The other six files are exactly as captured.
+The contents of the other six files are exactly as captured.
 
-The 12-digit ID in `AU/recent-events.txt` is the public AWS registry for EKS images, so it was kept.
+The 12-digit ID in `SI_CM/recent-events.txt` is the public AWS registry for EKS images, so it was kept.
 
 | File | SHA-256 as captured | SHA-256 after redaction |
 |---|---|---|

@@ -23,10 +23,11 @@ This portfolio project provisions an AWS EKS security baseline in `us-east-2` us
 
 ### Key Engineering & Security Decisions
 - **Instance Sizing Pivot (`t3.small`):** Moved the managed `AL2023_x86_64_STANDARD` EKS node group in private subnets from `t3.medium` to `t3.small` after launches failed on Free Tier limits (`AsgInstanceLaunchFailures`). The [node group export](evidence/2026-12-24/SI_CM/eks-nodegroup.json) shows the working `t3.small` group. The failure itself is from my notes; I did not save the error output.
-- **IAM Teardown Blind Spots (still open):** Destroy runs exposed missing IAM actions on `RyanG-Deployer`, including `ec2:DisassociateAddress` and `ec2:DescribeNetworkInterfaces`. The lesson: a teardown can fail, or can't be verified, because of missing read permissions as well as missing delete permissions. A [read-only check after the teardown](evidence/2026-12-25-teardown/leftover-check.txt) found:
-  - **Confirmed gone:** the EKS cluster, VPC, NAT gateway, Elastic IP, network interfaces, log groups and ECR repository. The [four project IAM roles](evidence/2026-12-25-teardown/named-lookups.txt) are also gone, and the KMS key is scheduled for deletion.
-  - **Inferred gone:** EC2 instances and load balancers. The deployer cannot list them, but both need network interfaces and none remain.
-  - **Not confirmed by this evidence:** EBS volumes, which the deployer cannot list.
+- **IAM Teardown Blind Spot (found and fixed):** Destroy runs exposed missing IAM actions on `RyanG-Deployer`, including `ec2:DisassociateAddress` and `ec2:DescribeNetworkInterfaces`. The lesson: a teardown can fail, or can't be verified, because of missing read permissions as well as missing delete permissions.
+  - **Before:** the [first check after the teardown](evidence/2026-12-25-teardown/leftover-check.txt) could not list EC2 instances, EBS volumes or load balancers, so it reported them as unconfirmed instead of clean.
+  - **Fix:** an administrator added a read-only policy with four `Describe` actions, limited to `us-east-2`. The deployer cannot change its own permissions.
+  - **After:** the [second check](evidence/2026-12-25-teardown/leftover-check-after-iam-fix.txt) ran every item and found no leftovers. The [four project IAM roles](evidence/2026-12-25-teardown/named-lookups.txt) are gone and the KMS key is scheduled for deletion.
+  - **Still to test:** a full `terraform destroy` with the current permissions, which would confirm the `ec2:DisassociateAddress` fix.
 - **Evidence Bundle with a SHA-256 Manifest:** 10 exports with a [manifest](evidence/2026-12-24/manifest-sha256.csv) and an [index](evidence/2026-12-24/INDEX.md) that links each file to a control and states what it does not show. The manifest is unsigned, so it detects accidental changes but does not prove who made the files. Two exports (`AC_SC/auth-can-i.txt` and `AC_SC/networkpolicies.txt`) are empty and are treated as collection failures, not as evidence.
 
 ### Scope Boundary

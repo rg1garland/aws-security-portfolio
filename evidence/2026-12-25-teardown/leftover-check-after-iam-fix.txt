@@ -1,0 +1,24 @@
+$ REGION=us-east-2 KMS_KEY_ID=<demo key> bash scripts/demo-destroy.sh --check-only
+
+Checking region us-east-2, cluster name security-portfolio, at 2026-12-26T01:15:05Z
+  none          EKS cluster
+  none          EC2 instances
+  none          NAT gateways
+  none          Elastic IPs
+  none          EBS volumes
+  none          VPCs
+  none          Network interfaces (all in region)
+  none          Load balancers (all in region)
+  none          EKS log groups
+  none          Flow log groups
+  none          ECR repository
+  scheduled     KMS key: PendingDeletion
+
+No leftovers found. The state bucket is kept on purpose, and the KMS key
+stays in 'pending deletion' for 7 days.
+exit code: 0
+
+Extra read-only counts, not filtered by tag, 2026-12-26T01:15:40Z
+EBS snapshots owned by this account: 0
+EBS volumes, any tag: 0
+EC2 instances, any tag, not terminated: 0

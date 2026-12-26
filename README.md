@@ -2,7 +2,7 @@
 # Created By Ryan Garland
 
 
-**U.S. Citizen | Eligible for Secret/Top Secret**
+**U.S. Citizen | Willing to undergo a clearance investigation**
 
 ## Objective
 
@@ -13,8 +13,9 @@ Build, harden and document a small cloud workload on AWS and Kubernetes, and map
 | Stage | Contents | State |
 |---|---|---|
 | Step 1 | FastAPI landing page, hardened Dockerfile, documentation | Built |
-| Step 2 | Terraform and Kubernetes manifests | Coded, not deployed |
-| Later | Live EKS demo with evidence, TLS, hash-locked dependencies | Planned |
+| Step 2 | Terraform: VPC, EKS, ECR, logging | Deployed 2026-12-24 in `us-east-2`, then destroyed |
+| Step 2 | Kubernetes manifests for the app | Coded; the evidence does not show the app running in the cluster |
+| Later | App deployment with evidence, TLS, hash-locked dependencies | Planned |
 
 ## Case Study: EKS Demo-and-Destroy & Evidence Archiving (`us-east-2`)
 
@@ -22,7 +23,10 @@ This portfolio project provisions an AWS EKS security baseline in `us-east-2` us
 
 ### Key Engineering & Security Decisions
 - **Instance Sizing Pivot (`t3.small`):** Pinned the managed `AL2023_x86_64_STANDARD` EKS node group in private subnets to `t3.small` after encountering Free Tier / launch constraints on `t3.medium` (`AsgInstanceLaunchFailures`), preserving reproducible deployment behavior without leaving idle compute running.
-- **Least-Privilege IAM & Teardown Blind Spots:** Iterative destruction runs exposed missing IAM actions on `RyanG-Deployer`—including `ec2:DisassociateAddress` and `ec2:DescribeNetworkInterfaces`—highlighting a common IaC lesson: destroy failures can stem from read/enumeration gaps as much as mutate permissions. A final `us-east-2` console pass closes that `403` blind spot across VPC, subnets, NAT Gateway, EIP, ENIs, EKS, ECR, and KMS scheduled deletion (`1ab0b858-5a1f-457d-8547-daf09bfe87b1`).
+- **IAM Teardown Blind Spots (still open):** Destroy runs exposed missing IAM actions on `RyanG-Deployer`, including `ec2:DisassociateAddress` and `ec2:DescribeNetworkInterfaces`. The lesson: a teardown can fail, or can't be verified, because of missing read permissions as well as missing delete permissions. A [read-only check after the teardown](evidence/2026-12-25-teardown/leftover-check.txt) found:
+  - **Confirmed gone:** the EKS cluster, VPC, NAT gateway, Elastic IP, network interfaces, log groups and ECR repository. The [four project IAM roles](evidence/2026-12-25-teardown/named-lookups.txt) are also gone, and the KMS key is scheduled for deletion.
+  - **Inferred gone:** EC2 instances and load balancers. The deployer cannot list them, but both need network interfaces and none remain.
+  - **Not confirmed by this evidence:** EBS volumes, which the deployer cannot list.
 - **Tamper-Evident Evidence Bundle:** Packaged 10 snapshot files across `AC_SC`, `AU`, and `SI_CM` alongside `manifest-sha256.csv`, verifying hash coverage and scanning exports before committing. Two Kubernetes text exports (`AC_SC/auth-can-i.txt` and `AC_SC/networkpolicies.txt`) recorded `0` bytes at capture time and are documented as collection limitations rather than policy assertions.
 
 ### Scope Boundary
@@ -31,7 +35,7 @@ This repository represents **architectural and IaC control mapping** aligned to 
 
 ## Architecture
 
-Nothing in the AWS part has been deployed yet. There is no public endpoint: the service is reached with `kubectl port-forward`.
+This is the designed architecture. The infrastructure was deployed for a short demo and destroyed; the app pods are not shown in the evidence. The app has no public endpoint and is reached with `kubectl port-forward`. The EKS API endpoint is public but limited to an IP allowlist.
 
 ```mermaid
 flowchart LR
@@ -59,19 +63,21 @@ flowchart LR
 
 ## Control mapping
 
-| NIST SP 800-53 Rev. 5 | NIST SP 800-171 Rev. 2 (CMMC L2) | Implementation | Status |
-|---|---|---|---|
-| AC-6 | 3.1.5 | Non-root container (UID 10001) | Implemented |
-| CM-2 | 3.4.1 | Versioned Dockerfile, pinned direct dependencies | Implemented |
-| CM-7 | 3.4.6 | Slim multi-stage image, API docs disabled | Implemented |
-| SI-11 | No direct equivalent | Debug off, no stack traces | Implemented |
-| IA-5(7) | No direct equivalent | No embedded credentials | Implemented |
-| AC-6 | 3.1.5 | Scoped IAM roles for cluster, nodes, CNI and flow logs | Coded, not deployed |
-| SC-28 | 3.13.16 | Encrypted Terraform state and Kubernetes secrets | Coded, not deployed |
-| SC-7 | 3.13.1 | Private nodes and default-deny NetworkPolicy | Coded, not deployed |
-| SC-8 | 3.13.8 | TLS in transit | Planned |
-| AU-2, AU-12 | 3.3.1 | EKS audit logs and VPC flow logs | Coded, not deployed |
-| RA-5 | 3.11.2 | Image scanning on push | Coded, not deployed |
+**Coded**: in this repository, not shown running. **Partly evidenced**: deployed, and an export supports part of the control. **Planned**: not started.
+
+| NIST SP 800-53 Rev. 5 | NIST SP 800-171 Rev. 2 (CMMC L2) | Implementation | Status | Evidence and gaps |
+|---|---|---|---|---|
+| AC-6 | 3.1.5 | Non-root container (UID 10001) | Coded | [Dockerfile](Dockerfile) |
+| CM-2 | 3.4.1 | Versioned Dockerfile, pinned direct dependencies | Coded | [Dockerfile](Dockerfile), [requirements.txt](app/requirements.txt) |
+| CM-7 | 3.4.6 | Slim multi-stage image, API docs disabled | Coded | [Dockerfile](Dockerfile), [main.py](app/main.py) |
+| SI-11 | No direct equivalent | Debug off, no stack traces | Coded | [main.py](app/main.py) |
+| IA-5(7) | No direct equivalent | No embedded credentials | Coded | Repository contents; no scan report kept |
+| AC-6 | 3.1.5 | Scoped IAM roles for cluster, nodes, CNI and flow logs | Partly evidenced | [Flow log role in use](evidence/2026-12-24/AU/vpc-flow-logs.json). Role policies not exported. |
+| SC-28 | 3.13.16 | Encrypted Terraform state and Kubernetes secrets | Partly evidenced | [KMS encryption of secrets](evidence/2026-12-24/AC_SC/eks-cluster.json). State encryption not exported. |
+| SC-7 | 3.13.1 | Private nodes and default-deny NetworkPolicy | Partly evidenced | [Nodes have no external IP](evidence/2026-12-24/SI_CM/nodes-wide.txt). NetworkPolicy [export is empty](evidence/2026-12-24/AC_SC/networkpolicies.txt). |
+| SC-8 | 3.13.8 | TLS in transit | Planned | None |
+| AU-2, AU-12 | 3.3.1 | EKS audit logs and VPC flow logs | Partly evidenced | [Audit logging on](evidence/2026-12-24/AC_SC/eks-cluster.json), [flow log active](evidence/2026-12-24/AU/vpc-flow-logs.json). No log records exported. |
+| RA-5 | 3.11.2 | Image scanning on push | Partly evidenced | [Scan-on-push enabled](evidence/2026-12-24/SI_CM/ecr-repo.json). No scan results. |
 
 This is a personal demonstration project, not a CMMC assessment or certification. The mappings show how each technique supports a control; they do not claim that the control is fully satisfied.
 
@@ -204,7 +210,13 @@ That is about $1 for a four-hour demo and about $173 a month if left running. Lo
 bash scripts/demo-destroy.sh
 ```
 
-The script runs `terraform destroy`, which asks for confirmation, and then checks for leftover instances, NAT gateways, addresses, volumes, load balancers, VPCs and log groups. It exits with an error if anything remains. To run the teardown by hand: `terraform -chdir=terraform destroy`.
+The script runs `terraform destroy`, which asks for confirmation, and then checks for leftover instances, NAT gateways, addresses, volumes, network interfaces, load balancers, VPCs, log groups, the ECR repository and the KMS key. It exits with an error if anything remains or if a check could not run. To run the teardown by hand: `terraform -chdir=terraform destroy`.
+
+To repeat only the checks, which are read-only (set `KMS_KEY_ID` too if you want the key checked):
+
+```sh
+REGION=us-east-2 bash scripts/demo-destroy.sh --check-only
+```
 
 The state bucket is kept for the next demo. To remove it too, empty every object version in the S3 console, then run `terraform destroy` in `terraform/bootstrap`.
 

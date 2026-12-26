@@ -1,0 +1,4 @@
+# Keep these bytes unchanged on every platform so the SHA-256 manifest still matches.
+evidence/2026-12-25-teardown/** -text
+# Shell scripts must keep LF endings, even in a Windows checkout.
+*.sh text eol=lf

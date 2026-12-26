@@ -1,0 +1,19 @@
+$ REGION=us-east-2 KMS_KEY_ID=<demo key> bash scripts/demo-destroy.sh --check-only
+
+Checking region us-east-2, cluster name security-portfolio, at 2026-12-26T00:49:08Z
+  none          EKS cluster
+  CHECK FAILED  EC2 instances (UnauthorizedOperation)
+  none          NAT gateways
+  none          Elastic IPs
+  CHECK FAILED  EBS volumes (UnauthorizedOperation)
+  none          VPCs
+  none          Network interfaces (all in region)
+  CHECK FAILED  Load balancers (all in region) (AccessDenied)
+  none          EKS log groups
+  none          Flow log groups
+  none          ECR repository
+  scheduled     KMS key: PendingDeletion
+
+Some checks could not run. Those items are NOT confirmed as removed.
+
+exit code: 1

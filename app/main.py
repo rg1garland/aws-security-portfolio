@@ -12,17 +12,17 @@ from fastapi.responses import HTMLResponse
 
 # (NIST SP 800-53 Rev. 5, NIST SP 800-171 Rev. 2, implementation, status)
 CONTROLS = [
-    ("AC-6", "3.1.5", "Non-root container (UID 10001)", "Implemented"),
-    ("CM-2", "3.4.1", "Versioned Dockerfile, pinned direct dependencies", "Implemented"),
-    ("CM-7", "3.4.6", "Slim multi-stage image, API docs disabled", "Implemented"),
-    ("SI-11", "No direct equivalent", "Debug off, no stack traces", "Implemented"),
-    ("IA-5(7)", "No direct equivalent", "No embedded credentials", "Implemented"),
-    ("AC-6", "3.1.5", "Scoped IAM roles for cluster, nodes, CNI and flow logs", "Coded, not deployed"),
-    ("SC-28", "3.13.16", "Encrypted Terraform state and Kubernetes secrets", "Coded, not deployed"),
-    ("SC-7", "3.13.1", "Private nodes and default-deny NetworkPolicy", "Coded, not deployed"),
+    ("AC-6", "3.1.5", "Non-root container (UID 10001)", "Coded"),
+    ("CM-2", "3.4.1", "Versioned Dockerfile, pinned direct dependencies", "Coded"),
+    ("CM-7", "3.4.6", "Slim multi-stage image, API docs disabled", "Coded"),
+    ("SI-11", "No direct equivalent", "Debug off, no stack traces", "Coded"),
+    ("IA-5(7)", "No direct equivalent", "No embedded credentials", "Coded"),
+    ("AC-6", "3.1.5", "Scoped IAM roles for cluster, nodes, CNI and flow logs", "Partly evidenced"),
+    ("SC-28", "3.13.16", "Encrypted Terraform state and Kubernetes secrets", "Partly evidenced"),
+    ("SC-7", "3.13.1", "Private nodes and default-deny NetworkPolicy", "Partly evidenced"),
     ("SC-8", "3.13.8", "TLS in transit", "Planned"),
-    ("AU-2, AU-12", "3.3.1", "EKS audit logs and VPC flow logs", "Coded, not deployed"),
-    ("RA-5", "3.11.2", "Image scanning on push", "Coded, not deployed"),
+    ("AU-2, AU-12", "3.3.1", "EKS audit logs and VPC flow logs", "Partly evidenced"),
+    ("RA-5", "3.11.2", "Image scanning on push", "Partly evidenced"),
 ]
 
 CSS = """
@@ -38,8 +38,8 @@ table { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
 th, td { border: 1px solid var(--line); padding: 0.5rem 0.75rem; text-align: left; }
 th { background: #8882; }
 .status { font-weight: 600; white-space: nowrap; }
-.implemented { color: #1f8a4c; }
 .coded { color: var(--accent); }
+.partly { color: #1f8a4c; }
 .planned { color: #a86b00; }
 footer { margin-top: 2.5rem; font-size: 0.85rem; opacity: 0.8; }
 """
@@ -53,7 +53,7 @@ def _render_rows() -> str:
             f"<td>{escape(nist_53)}</td>"
             f"<td>{escape(nist_171)}</td>"
             f"<td>{escape(implementation)}</td>"
-            f'<td class="status {status.split(",")[0].lower()}">{escape(status)}</td>'
+            f'<td class="status {status.split()[0].lower()}">{escape(status)}</td>'
             "</tr>"
         )
     return "\n".join(rows)
@@ -70,18 +70,20 @@ PAGE = f"""<!DOCTYPE html>
 <body>
 <main>
 <p class="kicker">AWS + Kubernetes Security Portfolio</p>
-<h1>U.S. Citizen | Eligible for Secret/Top Secret</h1>
+<h1>U.S. Citizen | Willing to undergo a clearance investigation</h1>
 <p>A hands-on project that builds, hardens and documents a small cloud workload,
 then maps each security control to the frameworks used in federal and defense work.</p>
 
 <h2>Project overview</h2>
 <ul>
 <li><strong>Application:</strong> FastAPI service in a minimal, non-root container (built).</li>
-<li><strong>Infrastructure:</strong> Terraform with encrypted remote state and least-privilege IAM (coded, not deployed).</li>
-<li><strong>Orchestration:</strong> Amazon EKS, run in short demo-and-destroy windows (coded, not deployed).</li>
+<li><strong>Infrastructure:</strong> Terraform with encrypted remote state and scoped IAM roles, some using AWS managed policies (deployed for a demo, then destroyed).</li>
+<li><strong>Orchestration:</strong> Amazon EKS, run in short demo-and-destroy windows (cluster deployed, then destroyed; this app was not captured running in it).</li>
 </ul>
 
 <h2>Control mapping</h2>
+<p>Coded: in the repository, not shown running. Partly evidenced: deployed, and an export
+supports part of the control. Planned: not started.</p>
 <div class="scroll">
 <table>
 <thead>
@@ -95,7 +97,7 @@ then maps each security control to the frameworks used in federal and defense wo
 
 <h2>Cost control</h2>
 <p>Cloud resources are created for a demo and then removed with
-<code>terraform destroy</code>. Nothing is left running.</p>
+<code>terraform destroy</code>, followed by a check for leftovers.</p>
 
 <footer>Personal demonstration project. It is not a CMMC assessment or certification.
 CMMC Level 2 assesses against NIST SP 800-171 Rev. 2.</footer>

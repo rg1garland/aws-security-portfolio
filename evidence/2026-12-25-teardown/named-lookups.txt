@@ -1,0 +1,9 @@
+Read-only lookups by exact name, us-east-2, 2026-12-26T00:50:02Z
+NoSuchEntity means AWS confirmed that the role does not exist.
+
+iam get-role security-portfolio-cluster: NoSuchEntity
+iam get-role security-portfolio-node: NoSuchEntity
+iam get-role security-portfolio-vpc-cni: NoSuchEntity
+iam get-role security-portfolio-flow-logs: NoSuchEntity
+kms describe-key (state, deletion date): PendingDeletion 2026-12-31T21:20:13.315000-06:00
+ec2 describe-flow-logs count: 0

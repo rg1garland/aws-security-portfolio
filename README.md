@@ -19,7 +19,7 @@ Build, harden and document a small cloud workload on AWS and Kubernetes, and map
 
 ## Case Study: EKS Demo-and-Destroy & Evidence Archiving (`us-east-2`)
 
-This portfolio project provisions an AWS EKS security baseline in `us-east-2` using Terraform under a demo-and-destroy lifecycle, then archives point-in-time configuration and runtime exports in a SHA-256-verified evidence bundle (`evidence/2026-12-24`, committed in `4ada1541f6b614bc7300f5dfe65d283891a9c813`).
+This portfolio project provisions an AWS EKS security baseline in `us-east-2` using Terraform under a demo-and-destroy lifecycle, then archives point-in-time configuration and runtime exports in a SHA-256-verified evidence bundle (`evidence/2026-12-24`, committed in `4ada1541f6b614bc7300f5dfe65d283891a9c813`). The AWS account ID was later redacted from four of the files; the [redaction record](evidence/2026-12-24/REDACTIONS.md) lists the hashes before and after.
 
 ### Key Engineering & Security Decisions
 - **Instance Sizing Pivot (`t3.small`):** Pinned the managed `AL2023_x86_64_STANDARD` EKS node group in private subnets to `t3.small` after encountering Free Tier / launch constraints on `t3.medium` (`AsgInstanceLaunchFailures`), preserving reproducible deployment behavior without leaving idle compute running.

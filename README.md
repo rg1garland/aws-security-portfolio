@@ -103,6 +103,17 @@ This is a personal demonstration project, not a CMMC assessment or certification
 - **Python packages are only partly locked.** Direct dependencies are pinned by version; indirect ones are not locked by hash.
 - **A full `terraform destroy` with the current permissions** still needs a test.
 
+## Roadmap
+
+Planned work, in order. None of it is done yet.
+
+| Goal | What it will show |
+|---|---|
+| 1. Run the app on the cluster and collect evidence | Network blocking, non-root containers and image scanning working in practice. Aims to close POAM-001 and POAM-002 (target 2027-01-31) and test a full `terraform destroy`. |
+| 2. Write one control as a System Security Plan (SSP) entry, with a boundary diagram | SC-7 / 3.13.1 from start to finish: the requirement, how it is met, how it was tested, the evidence and what is left |
+| 3. Trace account activity with AWS CloudTrail | Who did what, and when, during a deployment |
+| 4. Try automated compliance checks with AWS Config and Security Hub | How automated results compare with my manual control mapping |
+
 ## Security decisions
 
 - **Private worker nodes.** The public API endpoint only accepts the addresses you list.

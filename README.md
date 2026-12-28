@@ -1,42 +1,56 @@
 # AWS + Kubernetes Security Portfolio
 Created by Ryan Garland
 
-
 **U.S. Citizen | Willing to undergo a clearance investigation**
 
-## Objective
+I deployed an AWS network and Kubernetes cluster with Terraform and mapped the design to NIST SP 800-171 Rev. 2 (CMMC Level 2). I then collected evidence, tracked the gaps in an action plan, and removed everything to control cost.
 
-Build, harden and document a small cloud workload on AWS and Kubernetes, and map each security control to NIST SP 800-53 Rev. 5 and NIST SP 800-171 Rev. 2 (CMMC Level 2).
+## What this project shows
 
-## Status
+| What I did | Proof |
+|---|---|
+| Deployed an AWS network and Kubernetes cluster with Terraform | [Terraform code](terraform/), and exports of the [cluster](evidence/2026-12-24/AC_SC/eks-cluster.json), [nodes](evidence/2026-12-24/SI_CM/nodes-wide.txt) and [network logging](evidence/2026-12-24/AU/vpc-flow-logs.json) from 2026-12-24 |
+| Mapped the design to NIST SP 800-171 and 800-53 | [Control mapping](#control-mapping), with the evidence and gaps for each control |
+| Collected evidence | [Evidence index](evidence/2026-12-24/INDEX.md): what each file shows, and what it does not |
+| Tracked gaps in an action plan | [POA&M](poam/poam.csv): two open, one closed with proof. See [how it works](poam/README.md) |
+| Removed everything and checked | [Final check](evidence/2026-12-25-teardown/leftover-check-after-iam-fix.txt): nothing left running |
 
-| Stage | Contents | State |
-|---|---|---|
-| Step 1 | FastAPI landing page, hardened Dockerfile, documentation | Built |
-| Step 2 | Terraform: VPC, EKS, ECR, logging | Deployed 2026-12-24 in `us-east-2`, then destroyed |
-| Step 2 | Kubernetes manifests for the app | Coded; the evidence does not show the app running in the cluster |
-| Later | App deployment with evidence, TLS, hash-locked dependencies | Planned |
+## What I discovered
 
-## Case Study: EKS Demo-and-Destroy & Evidence Archiving (`us-east-2`)
+- **A matching hash does not mean good evidence.** Two exports were empty, and their hashes still matched. Both are now open POA&M entries.
+- **The deploy account could not prove its own cleanup.** It lacked read access to three resource types. I had the check report them as unconfirmed, added four read-only permissions as an administrator, and ran it again to prove nothing was left.
+- **A safety check could give a false all clear.** The teardown script could check the wrong region. It now stops instead of guessing.
+- **My documentation contradicted my evidence.** I compared every claim with the files and corrected the ones I could not prove.
+- **Evidence can leak details.** Four files contained the AWS account ID. I redacted them and recorded the hashes before and after.
 
-This portfolio project provisions an AWS EKS security baseline in `us-east-2` using Terraform under a demo-and-destroy lifecycle, then archives point-in-time configuration and runtime exports in an evidence bundle with a SHA-256 manifest (`evidence/2026-12-24`, committed in `4ada1541f6b614bc7300f5dfe65d283891a9c813`). The AWS account ID was later redacted from four of the files; the [redaction record](evidence/2026-12-24/REDACTIONS.md) lists the hashes before and after.
+[Read the full findings](docs/FINDINGS.md): what happened, how it was found, the fix, the proof and the lesson for each.
 
-### Key Engineering & Security Decisions
-- **Instance Sizing Pivot (`t3.small`):** Moved the managed `AL2023_x86_64_STANDARD` EKS node group in private subnets from `t3.medium` to `t3.small` after launches failed on Free Tier limits (`AsgInstanceLaunchFailures`). The [node group export](evidence/2026-12-24/SI_CM/eks-nodegroup.json) shows the working `t3.small` group. The failure itself is from my notes; I did not save the error output.
-- **IAM Teardown Blind Spot (found and fixed):** Destroy runs exposed missing IAM actions on `RyanG-Deployer`, including `ec2:DisassociateAddress` and `ec2:DescribeNetworkInterfaces`. The lesson: a teardown can fail, or can't be verified, because of missing read permissions as well as missing delete permissions.
-  - **Before:** the [first check after the teardown](evidence/2026-12-25-teardown/leftover-check.txt) could not list EC2 instances, EBS volumes or load balancers, so it reported them as unconfirmed instead of clean.
-  - **Fix:** an administrator added a read-only policy with four `Describe` actions, limited to `us-east-2`. The deployer cannot change its own permissions.
-  - **After:** the [second check](evidence/2026-12-25-teardown/leftover-check-after-iam-fix.txt) ran every item and found no leftovers. The [four project IAM roles](evidence/2026-12-25-teardown/named-lookups.txt) are gone and the KMS key is scheduled for deletion.
-  - **Still to test:** a full `terraform destroy` with the current permissions, which would confirm the `ec2:DisassociateAddress` fix.
-- **Evidence Bundle with a SHA-256 Manifest:** 10 exports with a [manifest](evidence/2026-12-24/manifest-sha256.csv) and an [index](evidence/2026-12-24/INDEX.md) that links each file to a control and states what it does not show. The manifest is unsigned, so it detects accidental changes but does not prove who made the files. Two exports (`AC_SC/auth-can-i.txt` and `AC_SC/networkpolicies.txt`) are empty and are treated as collection failures, not as evidence.
+## How it works
 
-### Scope Boundary
-This repository represents **architectural and IaC control mapping** aligned to NIST SP 800-171 and CMMC Level 2 concepts for demonstration purposes. It is **not** a C3PAO assessment, official SPRS score, authorization to operate, or formal compliance attestation.
+```mermaid
+flowchart LR
+    deploy[Deploy<br/>Terraform] --> collect[Collect evidence<br/>exports and hashes]
+    collect --> check{"Empty, failed<br/>or missing?"}
+    check -->|No| map[Link to a<br/>NIST control]
+    check -->|Yes| poam["Open a<br/>POA&M entry"]
+    poam --> fix[Fix and<br/>collect again]
+    fix --> close[A person closes it<br/>with proof]
+    map --> destroy[Destroy and<br/>check for leftovers]
+    close --> destroy
+```
 
+| Part | What it does |
+|---|---|
+| [terraform/](terraform/) | Builds the network, cluster, encryption key, logging and image registry |
+| [k8s/](k8s/) | Runs the app as a non-root user with network traffic denied by default (written, not yet shown running) |
+| [app/](app/) and [Dockerfile](Dockerfile) | A small web page in a locked-down container |
+| [scripts/](scripts/) | Collects evidence, opens POA&M entries, and destroys and checks the demo |
+| [evidence/](evidence/) | Exports from the live environment, with hashes |
+| [poam/](poam/) | The action plan for open gaps |
 
-## Architecture
+### Architecture
 
-This is the designed architecture. The infrastructure was deployed for a short demo and destroyed; the app pods are not shown in the evidence. The app has no public endpoint and is reached with `kubectl port-forward`. The EKS API endpoint is public but limited to an IP allowlist.
+This is the full design. The network, cluster and nodes were deployed; the evidence does not show the app pods running. The app has no public endpoint and is reached with `kubectl port-forward`. The EKS API endpoint is public but limited to an IP allowlist.
 
 ```mermaid
 flowchart LR
@@ -82,9 +96,12 @@ flowchart LR
 
 This is a personal demonstration project, not a CMMC assessment or certification. The mappings show how each technique supports a control; they do not claim that the control is fully satisfied.
 
-## Tracking the gaps (POA&M)
+## What is not done yet
 
-Empty, failed or missing evidence opens an entry in a [plan of action and milestones](poam/poam.csv). A [short Python script](scripts/poam.py) adds the entries; a person closes them with a link to proof. Two entries are open (the empty exports) and one is closed (the teardown check that lacked permissions). See [how it works](poam/README.md).
+- **The app has not been shown running in the cluster.** The [pod list](evidence/2026-12-24/SI_CM/pods-all.txt) has only system pods. The next demo will deploy it and close the two open POA&M entries.
+- **No TLS in transit** for the app (SC-8).
+- **Python packages are only partly locked.** Direct dependencies are pinned by version; indirect ones are not locked by hash.
+- **A full `terraform destroy` with the current permissions** still needs a test.
 
 ## Security decisions
 
@@ -95,133 +112,13 @@ Empty, failed or missing evidence opens an entry in a [plan of action and milest
 - **Small attack surface.** No JavaScript, no external assets, and the interactive API documentation is disabled.
 - **Browser hardening.** A restrictive Content-Security-Policy (the stylesheet is allowed by hash), plus `nosniff`, frame denial and no referrer. The `Server` header is suppressed.
 - **Pinned inputs.** The base image is pinned by digest and the direct Python dependencies by version.
-- **Known gap.** Transitive Python packages are not yet locked by hash.
 
-## Run locally
+## Run it yourself
 
-With Python 3.12 or later:
+See [Run, deploy and tear down](docs/DEPLOY.md). Running it locally is free. The AWS demo costs about $0.20 an hour and is destroyed after each use.
 
-```sh
-python -m venv venv
-# Windows: venv\Scripts\activate    macOS/Linux: source venv/bin/activate
-pip install -r app/requirements.txt
-uvicorn main:app --app-dir app --host 127.0.0.1 --port 8080 --no-server-header
-```
+## Scope boundary
 
-Then open <http://127.0.0.1:8080>. The health endpoint is `/health`.
+This is a personal project that maps a design to NIST SP 800-171 and CMMC Level 2 concepts. It is **not** a C3PAO assessment, official SPRS score, authorization to operate, or formal compliance attestation.
 
-With Docker, including a read-only root filesystem, resource limits and dropped capabilities:
-
-```sh
-docker build -t security-portfolio:step1 .
-docker run --rm -p 127.0.0.1:8080:8080 \
-  --read-only --cap-drop ALL --security-opt no-new-privileges \
-  --cpus 0.5 --memory 256m \
-  security-portfolio:step1
-```
-
-## Deploy the AWS demo
-
-**These steps create billable resources.** Read the cost section and have time to tear down before starting.
-
-Prerequisites: Terraform 1.17, AWS CLI v2, `kubectl`, Docker, and a non-root AWS identity (preferably temporary credentials) that may create these resources. The commands are for a POSIX shell (Git Bash on Windows).
-
-### 1. Create the state bucket (once)
-
-```sh
-cd terraform/bootstrap
-terraform init
-terraform apply -var="state_bucket_name=<globally-unique-name>"
-cd ..
-```
-
-### 2. Create the infrastructure
-
-```sh
-cp backend.hcl.example backend.hcl                 # set the bucket name
-cp terraform.tfvars.example terraform.tfvars       # set your public IP as a /32
-terraform init -backend-config=backend.hcl
-terraform fmt -check && terraform validate
-terraform plan -out=tfplan
-terraform apply tfplan
-```
-
-Teardown for this step and everything after it: `terraform destroy` (see below).
-
-### 3. Push the image
-
-```sh
-REGION=$(terraform output -raw region)
-REPO=$(terraform output -raw ecr_repository_url)
-cd ..
-TAG=step2-1   # tags are immutable, so use a new one for each push
-
-aws ecr get-login-password --region "$REGION" | docker login --username AWS --password-stdin "${REPO%%/*}"
-docker build --platform linux/amd64 --provenance=false -t "$REPO:$TAG" .
-docker push "$REPO:$TAG"
-
-DIGEST=$(aws ecr describe-images --region "$REGION" --repository-name "${REPO#*/}" \
-  --image-ids imageTag="$TAG" --query 'imageDetails[0].imageDigest' --output text)
-```
-
-### 4. Deploy to Kubernetes
-
-```sh
-aws eks update-kubeconfig --region "$REGION" --name "$(terraform -chdir=terraform output -raw cluster_name)"
-kubectl apply -f k8s/namespace.yaml
-kubectl apply -f k8s/networkpolicy.yaml -f k8s/service.yaml
-sed "s|IMAGE_PLACEHOLDER|$REPO@$DIGEST|" k8s/deployment.yaml | kubectl apply -f -
-kubectl -n security-portfolio rollout status deployment/portfolio
-```
-
-Teardown: `terraform destroy` removes the cluster and these objects with it.
-
-### 5. Verify
-
-```sh
-kubectl get nodes
-kubectl -n security-portfolio get pods
-kubectl -n security-portfolio port-forward svc/portfolio 8080:80   # open http://127.0.0.1:8080
-
-# Egress must be blocked: this command should fail with a timeout.
-kubectl -n security-portfolio exec deploy/portfolio -- \
-  python -c "import urllib.request; urllib.request.urlopen('https://example.com', timeout=5)"
-
-# Scan results for the pushed image
-aws ecr describe-image-scan-findings --region "$REGION" \
-  --repository-name aws-security-portfolio --image-id imageTag="$TAG"
-```
-
-Control plane and flow logs are in CloudWatch under `/aws/eks/` and `/aws/vpc/`.
-
-## Cost control: demo and destroy
-
-Approximate us-east-1 list prices for two `t3.small` nodes (check current AWS pricing before deploying):
-
-| Resource | Hourly |
-|---|---|
-| EKS control plane (standard support) | $0.100 |
-| 2 x t3.small worker nodes | $0.042 |
-| NAT gateway (plus data processing) | $0.045 |
-| Public IPv4 address for NAT | $0.005 |
-| 2 x 20 GB gp3 volumes | $0.004 |
-| **Total** | **about $0.20** |
-
-That is about $0.80 for a four-hour demo and about $143 a month if left running. Logs, ECR storage, state storage and the KMS key (about $1 a month) are extra. No load balancer is created. Setting `single_nat_gateway = false` adds a second NAT gateway and address.
-
-### Tear down
-
-```sh
-bash scripts/demo-destroy.sh
-```
-
-The script runs `terraform destroy`, which asks for confirmation, and then checks for leftover instances, NAT gateways, addresses, volumes, network interfaces, load balancers, VPCs, log groups, the ECR repository and the KMS key. It exits with an error if anything remains or if a check could not run. To run the teardown by hand: `terraform -chdir=terraform destroy`.
-
-To repeat only the checks, which are read-only (set `KMS_KEY_ID` too if you want the key checked):
-
-```sh
-REGION=us-east-2 bash scripts/demo-destroy.sh --check-only
-```
-
-The state bucket is kept for the next demo. To remove it too, empty every object version in the S3 console, then run `terraform destroy` in `terraform/bootstrap`.
-
+I used Claude Code to help audit, write and test parts of this project. I reviewed the changes and ran the AWS console steps myself.

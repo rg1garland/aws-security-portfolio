@@ -121,4 +121,4 @@ See [Run, deploy and tear down](docs/DEPLOY.md). Running it locally is free. The
 
 This is a personal project that maps a design to NIST SP 800-171 and CMMC Level 2 concepts. It is **not** a C3PAO assessment, official SPRS score, authorization to operate, or formal compliance attestation.
 
-I used Claude Code to help audit, write and test parts of this project. I reviewed the changes and ran the AWS console steps myself.
+**AI tools I used:** Gemini walked me through the IAM controls and the deployment. Claude Code helped me audit the repository, and wrote and tested the evidence and POA&M scripts and much of the documentation. I ran the deployment and the AWS console steps, and approved the changes.
